@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+*.egg-info/
+
+# Personal data and generated files: never commit these
+data/
+models/
+exports/
+pilot/data/
+.DS_Store

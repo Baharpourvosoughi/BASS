@@ -1,0 +1,9 @@
+pandas>=2.2
+numpy>=1.26
+scikit-learn>=1.4
+joblib>=1.4
+rich>=13.7
+streamlit>=1.40
+altair>=5.0
+matplotlib>=3.8
+pytest>=8

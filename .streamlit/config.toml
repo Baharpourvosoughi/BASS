@@ -1,0 +1,17 @@
+# Settings for the BASS web dashboard (streamlit run app/dashboard.py).
+
+[server]
+# Only this computer can open the dashboard. Other devices, even on the same
+# Wi-Fi network, cannot connect to it.
+address = "localhost"
+
+[browser]
+# Do not send usage statistics to Streamlit.
+gatherUsageStats = false
+
+[client]
+# Hide the developer menu and the "Deploy" button.
+toolbarMode = "minimal"
+
+[theme]
+primaryColor = "#257de0"
