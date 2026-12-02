@@ -110,7 +110,7 @@ def weekday_averages(series):
     """Average mood for Monday ... Sunday (None if there is no data for that day)."""
     observed = series.dropna()
     names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-    means = observed.groupby(observed.index.dayofweek).mean()
+    means = observed.groupby(observed.index.day_of_week).mean()
     return {names[i]: (float(means[i]) if i in means.index else None) for i in range(7)}
 
 
@@ -129,7 +129,7 @@ def weekly_rhythm(series):
     if len(observed) < config.MIN_DAYS_FOR_RHYTHM:
         return None
 
-    angle = 2 * np.pi * observed.index.dayofweek.to_numpy() / 7
+    angle = 2 * np.pi * observed.index.day_of_week.to_numpy() / 7
     design = np.column_stack([np.ones(len(observed)), np.cos(angle), np.sin(angle)])
     (level, a, b), *_ = np.linalg.lstsq(design, observed.to_numpy(), rcond=None)
 
