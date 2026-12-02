@@ -18,7 +18,8 @@ User  →  bass/cli.py  or  app/dashboard.py        (interfaces)
           │
           ├── bass/trends.py     (mood over time)
           ├── bass/safety.py     (support message)
-          └── bass/privacy.py    (export and delete)
+          ├── bass/privacy.py    (export and delete)
+          └── bass/online_demo.py (private demo copies for the online version)
 
 All settings:     bass/config.py
 Task library:     bass/task_catalog.py
@@ -211,6 +212,17 @@ BASS does not diagnose and does not contact anyone.
 - `export_for_study()`: a coded export for a pilot study (coded rather than fully anonymous, because the researcher keeps a separate list linking codes to names until the pilot ends). Dates become day numbers (day 0 = first check-in), custom task names are removed (only area and ratings are kept), and files are named only by the participant code, e.g. `study_P07_checkins.csv` and `study_P07_suggestions.csv`.
 - `delete_all_my_data()`: deletes all check-ins, suggestions and custom tasks, un-hides library tasks, and deletes this database's model file, since it was learned from this data.
 
+### `online_demo.py`: the public online demo
+
+On a website (Streamlit Community Cloud) many visitors use the same running app at once, so they must not share one database. When the setting `BASS_ONLINE_DEMO = "true"` is present (set in the app's Secrets on Streamlit Cloud):
+
+- `build_template()` creates the 90-day demo database (`experiments/seed_demo_data.py`) and trains its model (`experiments/train_model.py`) once, when the app starts. The dashboard caches it with `st.cache_resource`.
+- `new_visitor_copy()` gives each visitor (each browser session) their own copy of the database and model. Whatever a visitor enters changes only their copy.
+- `remove_old_copies()` deletes copies older than 6 hours.
+- `use_temporary_models_folder()` and `export_folder()` keep models and exports in the server's temporary folder, never in the project's `data/`, `models/` or `exports/` folders.
+
+The dashboard then passes the visitor's database to every function (`path=...`), shows a banner saying it is a demo with synthetic data, and adapts the text on the *My data* page. Without the setting, for example on your own computer, nothing changes.
+
 ### `simulation.py`: made-up people for testing the logic
 
 - `Person`: hidden traits of a made-up person (base mood, activation effect, motivation, social avoidance, liking for each area).
@@ -252,6 +264,8 @@ The main menu has seven options: daily check-in, today's suggestions, answer ear
 4. **My tasks**: tasks grouped by area with a *Use* tick box to hide or show them; a form to add your own task; deleting your own tasks.
 5. **My data**: where the data is stored, CSV export, study export (each downloaded as one .zip file), and delete everything (type DELETE to confirm).
 
+In the online demo, every page also shows a banner: synthetic data, a private temporary copy, and no real personal information please.
+
 ---
 
 ## 4. Research scripts: `experiments/`
@@ -270,7 +284,7 @@ The main menu has seven options: daily check-in, today's suggestions, answer ear
 | Path | Contents |
 |---|---|
 | `pilot/` | Pilot protocol (5–10 people, two weeks), consent form, end-of-study questionnaire |
-| `tests/` | 53 automated tests (`python -m pytest`). `conftest.py` gives every test its own empty database. Covered: storage and upgrading older databases, rules and choosing, mood summaries (including a weekly rhythm with a known best day and dips with known recovery times), the safety check, the study export (no dates or custom text, suggestions from yesterday's check-in kept), one model file per database, the fixed demo data, and the simulation |
+| `tests/` | 57 automated tests (`python -m pytest`). `conftest.py` gives every test its own empty database. Covered: storage and upgrading older databases, rules and choosing, mood summaries (including a weekly rhythm with a known best day and dips with known recovery times), the safety check, the study export (no dates or custom text, suggestions from yesterday's check-in kept), one model file per database, the fixed demo data, the online demo (separate copies per visitor, old copies removed), and the simulation |
 | `docs/` | This document, the technical report, figures and screenshots |
 | `results/` | Simulation results |
 | `data/`, `models/`, `exports/`, `pilot/data/` | Created when the app runs; excluded from Git by `.gitignore` because they contain personal data |

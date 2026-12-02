@@ -5,6 +5,9 @@ Demo data:  BASS_DB_PATH=data/demo.db streamlit run app/dashboard.py
 
 The dashboard runs on your own computer (http://localhost:8501) and uses the
 same database and the same functions as the terminal app.
+
+Online demo: when the BASS_ONLINE_DEMO setting is "true" (see bass/online_demo.py),
+every visitor gets a private, temporary copy of the demo data instead.
 """
 
 import io
@@ -18,7 +21,7 @@ import altair as alt  # noqa: E402
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from bass import config, db, privacy, safety, service, trends  # noqa: E402
+from bass import config, db, online_demo, privacy, safety, service, trends  # noqa: E402
 from bass.task_catalog import ACTIVITY_TYPES, CATEGORIES, category_label  # noqa: E402
 
 BLUE, GREY, ORANGE = "#257de0", "#a3a3a3", "#f47230"
@@ -32,8 +35,29 @@ ANSWER_LABELS = {
 }
 
 st.set_page_config(page_title="BASS", page_icon="🌱", layout="wide")
-db.init_db()
-USER_ID = db.get_default_user_id()
+
+ONLINE_DEMO = online_demo.is_on()
+
+
+@st.cache_resource(show_spinner="Preparing the demo data (only the first time)...")
+def demo_template():
+    """Built once while the app runs, then shared as the starting point for every visitor."""
+    return online_demo.build_template()
+
+
+if ONLINE_DEMO:
+    online_demo.use_temporary_models_folder()
+    # One private copy per visitor (per browser tab), kept for this session only.
+    if "visitor_db" not in st.session_state:
+        st.session_state["visitor_db"] = str(online_demo.new_visitor_copy(demo_template()))
+    DB = Path(st.session_state["visitor_db"])
+    EXPORTS = online_demo.export_folder(DB)
+else:
+    DB = config.db_path()
+    EXPORTS = None   # the default exports/ folder
+
+db.init_db(DB)
+USER_ID = db.get_default_user_id(DB)
 
 
 def zip_download(label, files, zip_name):
@@ -51,7 +75,7 @@ def zip_download(label, files, zip_name):
 
 def support_box():
     """Show support resources if mood has been low for several days in a row."""
-    message = safety.support_message(db.get_logs(USER_ID))
+    message = safety.support_message(db.get_logs(USER_ID, path=DB))
     if message:
         st.warning(f"**{message['title']}**\n\n{message['text']}\n\n" +
                    "\n".join(f"- {r}" for r in message["resources"]))
@@ -64,7 +88,7 @@ def support_box():
 def page_check_in():
     st.header("Daily check-in")
     st.caption("There are no wrong answers. 1 = very low, 10 = very high.")
-    today = db.get_log(USER_ID) or {}
+    today = db.get_log(USER_ID, path=DB) or {}
     if today:
         st.info("You already checked in today. Saving again will replace today's answers.")
 
@@ -81,14 +105,14 @@ def page_check_in():
             exercise = st.number_input("Minutes of physical activity", 0, 300, int(today.get("exercise_minutes", 0)), 5)
         if st.form_submit_button("Save check-in", type="primary"):
             db.save_daily_log(USER_ID, {"mood": mood, "energy": energy, "stress": stress, "sleep_hours": sleep,
-                                        "social_interaction": social, "exercise_minutes": exercise})
+                                        "social_interaction": social, "exercise_minutes": exercise}, path=DB)
             st.success("Saved. Thank you for checking in.")
     support_box()
 
 
 def page_suggestions():
     st.header("Today's suggestions")
-    suggestions, log, model_status = service.todays_suggestions(USER_ID)
+    suggestions, log, model_status = service.todays_suggestions(USER_ID, path=DB)
     if log is None:
         st.warning("Please do a check-in first.")
     else:
@@ -107,7 +131,7 @@ def page_suggestions():
 
     st.divider()
     st.subheader("How did it go?")
-    pending = db.get_pending_recommendations(USER_ID)
+    pending = db.get_pending_recommendations(USER_ID, path=DB)
     if not pending:
         st.write("No open suggestions. You're all caught up.")
         return
@@ -122,7 +146,7 @@ def page_suggestions():
             saved = 0
             for rec_id, status in choices.items():
                 if status:
-                    db.answer_recommendation(rec_id, status)
+                    db.answer_recommendation(rec_id, status, path=DB)
                     saved += 1
             st.success(f"Saved {saved} answer(s).")
             st.rerun()
@@ -130,7 +154,7 @@ def page_suggestions():
 
 def page_mood():
     st.header("Mood over time")
-    result = trends.analyse(db.get_logs(USER_ID), db.get_daily_completed_counts(USER_ID))
+    result = trends.analyse(db.get_logs(USER_ID, path=DB), db.get_daily_completed_counts(USER_ID, path=DB))
     if result is None:
         st.info(f"This page needs at least {config.MIN_DAYS_FOR_TRENDS} check-ins. Keep going!")
         return
@@ -226,7 +250,7 @@ def page_mood():
 def page_tasks():
     st.header("My tasks")
     st.caption("Untick “Use” to hide a task from suggestions. Tasks you add are marked “mine”.")
-    tasks = pd.DataFrame(db.get_tasks(include_hidden=True))
+    tasks = pd.DataFrame(db.get_tasks(include_hidden=True, path=DB))
     tasks["Use"] = tasks["is_hidden"] == 0
     tasks["Area"] = tasks["category"].map(category_label)
     tasks["Mine"] = tasks["source"] == "custom"
@@ -246,7 +270,7 @@ def page_tasks():
                 hide_index=True, width="stretch", key=f"tasks_{key}")
             for task_id, use in zip(subset["task_id"], edited["Use"]):
                 if use == bool(subset.loc[subset["task_id"] == task_id, "is_hidden"].iloc[0]):
-                    db.set_task_hidden(int(task_id), hidden=not use)
+                    db.set_task_hidden(int(task_id), hidden=not use, path=DB)
 
     st.subheader("Add my own task")
     with st.form("add_task", clear_on_submit=True):
@@ -262,7 +286,7 @@ def page_tasks():
         social = c.select_slider("People", [1, 2, 3], 1, format_func={1: "alone", 2: "a little", 3: "in person"}.get)
         minutes = d.number_input("Minutes", 1, 600, 10)
         if st.form_submit_button("Add task", type="primary") and name.strip():
-            db.add_custom_task(name, category, difficulty, energy, social, minutes, kind)
+            db.add_custom_task(name, category, difficulty, energy, social, minutes, kind, path=DB)
             st.success(f"Added “{name.strip()}”.")
             st.rerun()
 
@@ -271,19 +295,26 @@ def page_tasks():
         st.subheader("Delete one of my tasks")
         task_id = st.selectbox("Task", mine["task_id"], format_func=lambda i: mine.set_index("task_id").loc[i, "name"])
         if st.button("Delete"):
-            db.delete_custom_task(int(task_id))
+            db.delete_custom_task(int(task_id), path=DB)
             st.rerun()
 
 
 def page_data():
     st.header("My data and privacy")
-    st.write("Everything you enter is stored **only on this computer**, in this file:")
-    st.code(str(config.db_path()))
-    st.write("BASS never sends your data over the internet.")
+    if ONLINE_DEMO:
+        st.write("This is the **online demo**. You are working on your own temporary copy of synthetic demo "
+                 "data. Other visitors cannot see it, and it is deleted after a few hours. Reloading the page "
+                 "starts again from the original demo data.")
+        st.write("When BASS is installed on your own computer, everything is stored **only on that "
+                 "computer** and never sent over the internet.")
+    else:
+        st.write("Everything you enter is stored **only on this computer**, in this file:")
+        st.code(str(DB))
+        st.write("BASS never sends your data over the internet.")
 
     st.subheader("Export my data")
     if st.button("Export to CSV files"):
-        files = privacy.export_my_data(USER_ID)
+        files = privacy.export_my_data(USER_ID, folder=EXPORTS, path=DB)
         st.success(f"Saved to {files[0].parent}")
         zip_download("Download all files (.zip)", files, f"{files[0].parent.name}.zip")
 
@@ -293,16 +324,18 @@ def page_data():
     code = st.text_input("Participant code (given by the researcher, e.g. P07)")
     if st.button("Create study files"):
         try:
-            files = privacy.export_for_study(USER_ID, code)
+            files = privacy.export_for_study(USER_ID, code, folder=EXPORTS, path=DB)
             st.success(f"Saved to {files[0].parent}")
             zip_download("Download study files (.zip)", files, f"{files[0].stem.rsplit('_', 1)[0]}.zip")
         except ValueError as error:
             st.error(str(error))
 
     st.subheader("Delete all my data")
+    if ONLINE_DEMO:
+        st.caption("In the demo this only deletes your own copy; reload the page to get the demo data back.")
     confirm = st.text_input("Type DELETE to remove all check-ins, suggestions and your own tasks")
     if st.button("Delete everything", type="secondary", disabled=confirm != "DELETE"):
-        privacy.delete_all_my_data(USER_ID)
+        privacy.delete_all_my_data(USER_ID, path=DB)
         st.success("All your data has been deleted.")
 
 
@@ -324,5 +357,10 @@ with st.sidebar:
     page = st.radio("Go to", list(PAGES), label_visibility="collapsed")
     st.divider()
     st.caption("A research prototype. Not a medical device or a replacement for professional care.")
+
+if ONLINE_DEMO:
+    st.info("**Online demo with synthetic data.** Please don't enter real personal information. "
+            "Everything here is a private, temporary copy: try anything you like, and reload the page "
+            "to start again.", icon="🧪")
 
 PAGES[page]()

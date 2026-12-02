@@ -30,7 +30,7 @@ The three best tasks are chosen with at most one per area and at most one demand
 
 **Mood over time.** A 7-day moving average, a least-squares weekly trend, the last 14 days vs the previous 14, weekday averages, a weekly rhythm estimated by cosinor analysis (a 7-day wave fitted by least squares, a standard method in chronobiology; Cornelissen, 2014), a recovery time (days until mood returns to the person's own average after a dip of at least 1 point below it), Spearman correlations between mood and same-day factors (|r| ≥ 0.3 reported), and average next-day mood after days with vs without a completed activity. Next to the last one, BASS shows mood on the active and inactive days themselves, so the user can see when active days were already better days. Results are phrased as patterns in the person's own data.
 
-**Safety and privacy.** Three consecutive days with mood ≤ 4 trigger a message with support resources. Data never leaves the computer, and the dashboard only accepts connections from the same computer. Users can export to CSV, create a coded study export (no names, dates or custom text; identified only by a participant code), or delete everything.
+**Safety and privacy.** Three consecutive days with mood ≤ 4 trigger a message with support resources. Data never leaves the computer, and the dashboard only accepts connections from the same computer. In the public online demo, every visitor works on a private, temporary copy of synthetic demo data. Users can export to CSV, create a coded study export (no names, dates or custom text; identified only by a participant code), or delete everything.
 
 ## 3. Evaluation
 

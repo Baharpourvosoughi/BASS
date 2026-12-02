@@ -4,6 +4,8 @@ A research prototype that suggests small, realistic activities based on how a pe
 
 > BASS is a student research prototype. It is **not** a medical device, a diagnosis tool or a replacement for professional care.
 
+**Try it online:** [LIVE-DEMO-LINK](LIVE-DEMO-LINK). The online demo uses synthetic data, and every visitor gets a private, temporary copy, so you can try everything.
+
 ![Mood over time](docs/figures/dashboard_mood_over_time.png)
 
 ---
@@ -163,7 +165,19 @@ BASS_DB_PATH=data/demo.db streamlit run app/dashboard.py
 
 Each database has its own model file, so a model trained on demo data is never used on your own data. The dashboard only accepts connections from this computer and sends no usage statistics (see `.streamlit/config.toml`).
 
-Other commands: `python experiments/simulation_study.py`, `python -m pytest` (53 tests). A `Makefile` has shortcuts (`make demo`, `make demo-dashboard`, `make simulation`, `make test`).
+### Online demo
+
+The public demo runs on [Streamlit Community Cloud](https://streamlit.io/cloud) from this repository (main file `app/dashboard.py`). It is switched on with one setting in the app's **Secrets**:
+
+```toml
+BASS_ONLINE_DEMO = "true"
+```
+
+In this mode ([`bass/online_demo.py`](bass/online_demo.py)) the demo database and its model are built once when the app starts, and every visitor works on their own temporary copy in the server's temporary folder. Visitors never see each other's input, reloading the page starts again, and old copies are deleted after a few hours. On your own computer the setting is absent, so the app uses your own data as usual.
+
+### Other commands
+
+`python experiments/simulation_study.py`, `python -m pytest` (57 tests). A `Makefile` has shortcuts (`make demo`, `make demo-dashboard`, `make simulation`, `make test`).
 
 ---
 
@@ -183,6 +197,7 @@ BASS/
 │   ├── trends.py            mood over time
 │   ├── safety.py            low-mood check and support resources
 │   ├── privacy.py           export and delete
+│   ├── online_demo.py       private, temporary demo copies for the online version
 │   ├── simulation.py        made-up people for testing the logic
 │   └── cli.py               terminal interface
 ├── experiments/
