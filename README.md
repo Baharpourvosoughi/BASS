@@ -4,7 +4,7 @@ A research prototype that suggests small, realistic activities based on how a pe
 
 > BASS is a student research prototype. It is **not** a medical device, a diagnosis tool or a replacement for professional care.
 
-**Try it online:** [LIVE-DEMO-LINK](LIVE-DEMO-LINK). The online demo uses synthetic data, and every visitor gets a private, temporary copy, so you can try everything.
+**Try it online:** [bassdemo.streamlit.app](https://bassdemo.streamlit.app). The online demo uses synthetic data, and every visitor gets a private, temporary copy, so you can try everything.
 
 ![Mood over time](docs/figures/dashboard_mood_over_time.png)
 
