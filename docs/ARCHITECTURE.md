@@ -214,7 +214,7 @@ BASS does not diagnose and does not contact anyone.
 
 ### `online_demo.py`: the public online demo
 
-On a website (Streamlit Community Cloud) many visitors use the same running app at once, so they must not share one database. When the setting `BASS_ONLINE_DEMO = "true"` is present (set in the app's Secrets on Streamlit Cloud):
+On a website (Streamlit Community Cloud) many visitors use the same running app at once, so they must not share one database. When the setting `BASS_ONLINE_DEMO = 1 ` is present (set in the app's Secrets on Streamlit Cloud):
 
 - `build_template()` creates the 90-day demo database (`experiments/seed_demo_data.py`) and trains its model (`experiments/train_model.py`) once, when the app starts. The dashboard caches it with `st.cache_resource`.
 - `new_visitor_copy()` gives each visitor (each browser session) their own copy of the database and model. Whatever a visitor enters changes only their copy.
